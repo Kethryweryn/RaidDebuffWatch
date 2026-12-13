@@ -3,3 +3,4 @@ package-as: RaidDebuffWatch
 ignore:
   - README.md
   - .github
+  - art
