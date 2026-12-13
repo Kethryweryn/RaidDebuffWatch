@@ -1,13 +1,18 @@
 # Draws the Raid Debuff Watch logo (CurseForge) and the addon icon.
 # Needs Pillow:  pip install pillow
-# Usage:  python make_icon.py <out_dir> <preview.png>
+# Usage:  python make_icon.py <out_dir> [preview.png]
 #   writes <out_dir>/logo-512.png and <out_dir>/icon-64.png,
 #   plus a preview of the logo on CurseForge's dark background.
 # The in-game icon.tga (addon folder root) is icon-64.png saved as an
 # uncompressed 32-bit TGA, e.g. with Pillow:
 #   Image.open("icon-64.png").convert("RGBA").save("icon.tga", compression=None)
-import sys, math
+import os, sys, math
 from PIL import Image, ImageDraw, ImageFilter, ImageChops
+if len(sys.argv) < 2:
+    sys.exit("usage: python make_icon.py <out_dir> [preview.png]")
+out = sys.argv[1]
+preview = sys.argv[2] if len(sys.argv) > 2 else os.path.join(out, "preview.png")
+os.makedirs(out, exist_ok=True)
 S = 4; N = 512; W = N * S
 def P(x, y): return (x * S, y * S)
 
@@ -31,10 +36,10 @@ def bevel(img, m, light=(255, 255, 255, 110), dark=(0, 0, 0, 120), off=5, blur=4
 
 def shield(cx, top, w, h):
     hw = w / 2; pts = []
-    # top edge: gentle upward arcs to two shoulders and a centre peak
+    # top edge: dips gently between the two shoulders
     for i in range(21):
         t = i / 20; x = cx - hw + w * t
-        pts.append((x, top + 16 * abs(math.sin(math.pi * t)) - 16 * (1 - abs(2 * t - 1)) * 0.0))
+        pts.append((x, top + 16 * abs(math.sin(math.pi * t))))
     side = h * 0.38
     pts.append((cx + hw, top + side))
     for i in range(1, 41):
@@ -115,9 +120,8 @@ gl = ImageChops.multiply(gl.filter(ImageFilter.GaussianBlur(10 * S)), inner)
 img.paste(Image.new("RGBA", (W, W), (255, 255, 255, 255)), (0, 0), gl.point(lambda v: v * 70 // 255))
 
 img = img.resize((N, N), Image.LANCZOS)
-out = sys.argv[1]
-img.save(out + "/logo-512.png")
-img.resize((64, 64), Image.LANCZOS).save(out + "/icon-64.png")
+img.save(os.path.join(out, "logo-512.png"))
+img.resize((64, 64), Image.LANCZOS).save(os.path.join(out, "icon-64.png"))
 # preview on CurseForge's dark card colour
 prev = Image.new("RGBA", (N, N), (36, 36, 36, 255)); prev.alpha_composite(img)
-prev.save(sys.argv[2])
+prev.save(preview)

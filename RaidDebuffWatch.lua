@@ -18,6 +18,9 @@
 -- Options: Esc > Options > AddOns > Raid Debuff Watch, or /rdw.
 -- /rdw lock   lock or unlock (unlocked: drag to move, shown without target)
 
+-- The addon's folder name (for its own icon), whatever the folder is called.
+local ADDON_FOLDER = ...
+
 local NAME = "|cffff7f3fRaid Debuff Watch|r"
 
 local DEBUFFS = {
@@ -630,7 +633,7 @@ local function BuildPanel()
     panel = CreateFrame("Frame")
     panel.name = "Raid Debuff Watch"
 
-    Label(panel, "|TInterface\\AddOns\\RaidDebuffWatch\\icon:20:20|t Raid Debuff Watch", "GameFontNormalLarge", 16, -16)
+    Label(panel, "|TInterface\\AddOns\\" .. ADDON_FOLDER .. "\\icon:20:20|t Raid Debuff Watch", "GameFontNormalLarge", 16, -16)
     Label(panel, "Your hostile target's raid debuffs: grey when missing, in colour with time left when on (whoever cast it).",
         "GameFontHighlightSmall", 16, -40)
 
