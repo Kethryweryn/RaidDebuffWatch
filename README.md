@@ -50,26 +50,3 @@ Some debuffs are **personal in Forever**: they only help the player who applies 
 ## Feedback
 
 Bug reports and suggestions are welcome in the comments or the issue tracker. A list of debuffs you would like to see added is also very helpful.
-
----
-
-# Raid Debuff Watch (Français)
-
-**Voyez d'un coup d'œil quels debuffs de raid sont sur votre cible, et lesquels manquent.**
-
-Une rangée d'icônes pour votre cible hostile, une par debuff de raid :
-- **grise** quand le debuff manque ;
-- **en couleur**, avec la durée restante et le nombre de charges, dès que **n'importe qui** le pose.
-
-Pour **WoW: Forever**, par **Xargos**.
-
-- Seuls les debuffs que votre groupe ou raid peut poser s'affichent, selon les classes présentes.
-- Un emplacement de malédiction par démoniste et un emplacement de jugement par paladin : avec un seul démoniste, une seule case de malédiction, remplie par celle qui est posée (avec l'option « Only debuffs your group can apply », cochée par défaut).
-- Sunder Armor et Expose Armor partagent une case, car ils ne se cumulent pas : si les deux sont posés, Expose Armor s'affiche ; si aucun ne l'est, l'icône grise est moitié Sunder, moitié Expose. Même principe pour Demoralizing Shout et Demoralizing Roar.
-- Vous choisissez quand afficher la rangée :
-  - en combat ;
-  - en groupe ou en raid ;
-  - sur tous les ennemis, sur les élites et boss, ou sur les boss seulement ;
-  - ou en permanence, même sans cible (désactivé par défaut).
-- Options dans *Échap > Options > AddOns > Raid Debuff Watch*, ou avec **/rdw**. Pour déplacer la rangée : bouton **Unlock to move**, puis **Lock**.
-- Fonctionne en combat malgré le masquage des auras de Forever : c'est le jeu lui-même qui dessine les icônes.
