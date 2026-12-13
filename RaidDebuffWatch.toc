@@ -7,5 +7,6 @@
 ## Version: 1.0.1
 ## Category: Combat
 ## X-License: MIT
+## X-Curse-Project-ID: 1871142
 
 RaidDebuffWatch.lua
