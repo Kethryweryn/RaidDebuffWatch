@@ -1,6 +1,6 @@
 # Raid Debuff Watch
 
-## Unreleased
+## 1.0.2
 - Demoralizing Shout and Demoralizing Roar don't stack: their spot now shows Shout over Roar when both are on, and when neither is, the grey icon is half Shout, half Roar (or only the one your group can apply).
 
 ## 1.0.1
