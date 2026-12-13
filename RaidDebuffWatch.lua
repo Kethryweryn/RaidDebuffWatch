@@ -630,7 +630,7 @@ local function BuildPanel()
     panel = CreateFrame("Frame")
     panel.name = "Raid Debuff Watch"
 
-    Label(panel, "|TInterface\\Icons\\Ability_Warrior_Sunder:20:20|t Raid Debuff Watch", "GameFontNormalLarge", 16, -16)
+    Label(panel, "|TInterface\\AddOns\\RaidDebuffWatch\\icon:20:20|t Raid Debuff Watch", "GameFontNormalLarge", 16, -16)
     Label(panel, "Your hostile target's raid debuffs: grey when missing, in colour with time left when on (whoever cast it).",
         "GameFontHighlightSmall", 16, -40)
 

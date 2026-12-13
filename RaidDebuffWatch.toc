@@ -4,7 +4,7 @@
 ## Notes: A row of raid debuff icons for your hostile target: grey when missing, in colour with time left when on, whoever cast it. /rdw for options.
 ## SavedVariables: RaidDebuffWatchDB
 ## Author: Xargos
-## Version: 1.0.3
+## Version: 1.0.4
 ## Category: Combat
 ## X-License: MIT
 ## X-Curse-Project-ID: 1871142

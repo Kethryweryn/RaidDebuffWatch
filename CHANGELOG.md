@@ -1,5 +1,8 @@
 # Raid Debuff Watch
 
+## 1.0.4
+- The options panel title shows the new addon icon too (it still showed Sunder Armor).
+
 ## 1.0.3
 - New addon icon in the AddOns list (the Raid Debuff Watch shield, replacing the Sunder Armor icon).
 
