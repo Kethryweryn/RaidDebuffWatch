@@ -1,5 +1,8 @@
 # Raid Debuff Watch
 
+## 1.0.3
+- New addon icon in the AddOns list (the Raid Debuff Watch shield, replacing the Sunder Armor icon).
+
 ## 1.0.2
 - Demoralizing Shout and Demoralizing Roar don't stack: their spot now shows Shout over Roar when both are on, and when neither is, the grey icon is half Shout, half Roar (or only the one your group can apply).
 
