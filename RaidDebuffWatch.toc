@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: Raid Debuff Watch
+## IconTexture: Interface\Icons\Ability_Warrior_Sunder
+## Notes: A row of raid debuff icons for your hostile target: grey when missing, in colour with time left when on, whoever cast it. /rdw for options.
+## SavedVariables: RaidDebuffWatchDB
+## Author: Xargos
+## Version: 1.0.1
+## Category: Combat
+## X-License: MIT
+
+RaidDebuffWatch.lua
