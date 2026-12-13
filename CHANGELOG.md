@@ -1,5 +1,8 @@
 # Raid Debuff Watch
 
+## Unreleased
+- Demoralizing Shout and Demoralizing Roar don't stack: their spot now shows Shout over Roar when both are on, and when neither is, the grey icon is half Shout, half Roar (or only the one your group can apply).
+
 ## 1.0.1
 - Curses and Judgements share spots (with "Only debuffs your group can apply" on, the default): each warlock can keep one curse on a target and each paladin one judgement, so with fewer warlocks (or paladins) than curses (or judgements), the row shows one spot per player, filled by whichever is on. Empty spots all show the same grey icon, meaning "one more can go here".
 - Sunder Armor and Expose Armor now share one spot, as they don't stack: Expose Armor shows over Sunder Armor when both are on, and when neither is, the grey icon is half Sunder, half Expose (or only the one your group can apply). Your earlier choice for either is kept (on if either was on).

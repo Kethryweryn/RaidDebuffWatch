@@ -13,6 +13,7 @@ Built for **WoW: Forever** by **Xargos**.
 - **Only what your group can apply**: a debuff stays hidden when nobody in your group or raid has the class for it. Solo, you only see your own. The row updates when your group changes.
 - **One spot per warlock and per paladin**: each warlock can keep only one curse on a target, and each paladin one judgement. With a single warlock, the row shows one curse spot, filled by whichever curse is on, instead of three icons where two would stay grey for nothing. This follows the "Only debuffs your group can apply" option (on by default).
 - **Sunder Armor and Expose Armor share one spot**: they don't stack. When both are on the target, Expose Armor is shown. When neither is, the grey icon is half Sunder Armor, half Expose Armor.
+- **Demoralizing Shout and Demoralizing Roar share one spot** in the same way: Shout is shown when both are on, and the grey icon is half Shout, half Roar.
 - **Choose when it shows**:
   - only in combat;
   - anywhere, in a group or raid, or in a raid only;
@@ -30,7 +31,7 @@ Built for **WoW: Forever** by **Xargos**.
 | Curse of Weakness *(off by default)* | Warlock |
 | Sunder Armor / Expose Armor (one spot) | Warrior, Rogue |
 | Thunder Clap | Warrior |
-| Demoralizing Shout / Roar | Warrior, Druid |
+| Demoralizing Shout / Roar (one spot) | Warrior, Druid |
 | Faerie Fire | Druid |
 | Hunter's Mark | Hunter |
 | Judgement of the Crusader / Wisdom / Light | Paladin |
@@ -64,7 +65,7 @@ Pour **WoW: Forever**, par **Xargos**.
 
 - Seuls les debuffs que votre groupe ou raid peut poser s'affichent, selon les classes présentes.
 - Un emplacement de malédiction par démoniste et un emplacement de jugement par paladin : avec un seul démoniste, une seule case de malédiction, remplie par celle qui est posée (avec l'option « Only debuffs your group can apply », cochée par défaut).
-- Sunder Armor et Expose Armor partagent une case, car ils ne se cumulent pas : si les deux sont posés, Expose Armor s'affiche ; si aucun ne l'est, l'icône grise est moitié Sunder, moitié Expose.
+- Sunder Armor et Expose Armor partagent une case, car ils ne se cumulent pas : si les deux sont posés, Expose Armor s'affiche ; si aucun ne l'est, l'icône grise est moitié Sunder, moitié Expose. Même principe pour Demoralizing Shout et Demoralizing Roar.
 - Vous choisissez quand afficher la rangée :
   - en combat ;
   - en groupe ou en raid ;

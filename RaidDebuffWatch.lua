@@ -38,18 +38,19 @@ local DEBUFFS = {
       },
       -- The grey icon: both, half each (Sunder Armor left, Expose Armor
       -- right), or just the one your group can apply.
-      grey = function(classes, byGroup)
-          if byGroup and classes then
-              if classes.ROGUE and not classes.WARRIOR then return { 11198 } end
-              if classes.WARRIOR and not classes.ROGUE then return { 11597 } end
-          end
-          return { 11597, 11198 }
-      end },
+      greys = { { class = "WARRIOR", id = 11597 }, { class = "ROGUE", id = 11198 } } },
     { key = "faerie", name = "Faerie Fire", on = true, classes = { DRUID = true },
       ids = { 9907, 9749, 778, 770, 784, 1070, 6950, 13424, 13752, 16498, 20656, 21670, 1286041, 1288561, 1289452 } },
+    -- Demoralizing Shout and Roar don't stack either: one spot, Shout over
+    -- Roar (about as strong: 140 and 138 attack power at top rank).
     { key = "demo", name = "Demoralizing Shout / Roar", on = true, classes = { WARRIOR = true, DRUID = true },
       ids = { 11556, 11555, 11554, 6190, 1160, 13730, 16244, 19778, 23511, 27579,
-              9898, 9747, 9490, 1735, 99, 10968, 15727, 15971, 20753, 27551 } },
+              9898, 9747, 9490, 1735, 99, 10968, 15727, 15971, 20753, 27551 },
+      layers = {
+          { key = "demo_shout", ids = { 11556, 11555, 11554, 6190, 1160, 13730, 16244, 19778, 23511, 27579 } },
+          { key = "demo_roar", ids = { 9898, 9747, 9490, 1735, 99, 10968, 15727, 15971, 20753, 27551 } },
+      },
+      greys = { { class = "WARRIOR", id = 11556 }, { class = "DRUID", id = 9898 } } },
     { key = "thunder", name = "Thunder Clap", on = true, classes = { WARRIOR = true },
       ids = { 11581, 11580, 8205, 8204, 8198, 6343, 11582, 13532, 413589, 461810, 461826, 461827, 461828, 461829, 461830 } },
     { key = "mark", name = "Hunter's Mark", on = true, classes = { HUNTER = true },
@@ -451,11 +452,15 @@ local function Layout()
             if IsOn(d) and Castable(d, classes) then
                 if not s then s = NewSpot() spots[d.key] = s end
                 local tex = IconOf(d)
-                if d.grey then
+                if d.greys then
+                    -- Half each, or only those your group can apply.
                     tex = {}
-                    for _, id in ipairs(d.grey(classes, db.byGroup)) do
-                        tex[#tex + 1] = IconOf({ ids = { id } })
+                    for _, gr in ipairs(d.greys) do
+                        if not (db.byGroup and classes) or classes[gr.class] then
+                            tex[#tex + 1] = IconOf({ ids = { gr.id } })
+                        end
                     end
+                    if #tex == 0 then tex = IconOf(d) end
                 end
                 local w, err = PlaceSpot(s, d, x, size, 1, tex)
                 if not w then Fail(err) return end
