@@ -112,7 +112,8 @@ end
 -- Which druids can roar: only in Bear Form, so in practice only tanks.
 -- A druid counts if the group role says TANK, or if their talents have
 -- Thick Hide (every raid tank build on Wowhead takes it 3/3, no DPS build
--- does). A druid whose talents can't be read yet still counts, as before.
+-- does). A druid whose talents can't be read yet still counts, as before,
+-- unless they chose the Healer or Damage role.
 -- Talents of others are read by inspecting them (out of combat, in range,
 -- one at a time); see the inspect queue further down.
 ----------------------------------------------------------------------------
@@ -148,7 +149,9 @@ local function ReadThickHide(inspect)
                     for _, nodeId in ipairs(C_Traits.GetTreeNodes(treeId) or {}) do
                         local node = C_Traits.GetNodeInfo(configId, nodeId)
                         if node and node.ID ~= 0 and node.entryIDs then
-                            local r = tonumber(Plain(node.currentRank or node.activeRank or node.ranksPurchased)) or 0
+                            -- Ranks the player chose (not those the tree grants
+                            -- for free, which an empty read would still show).
+                            local r = tonumber(Plain(node.ranksPurchased or node.currentRank or node.activeRank)) or 0
                             total = total + r
                             for _, entryId in ipairs(node.entryIDs) do
                                 local entry = C_Traits.GetEntryInfo(configId, entryId)
@@ -196,8 +199,11 @@ local function RoarDruid(unit)
         local guid = Plain(UnitGUID(unit))
         rank = guid and thickHide[guid]
     end
-    if rank == nil then return true end
-    return rank > 0
+    if rank ~= nil then return rank > 0 end
+    -- Talents not read yet: a druid who chose Healer or Damage doesn't count,
+    -- one with no role still does (as before).
+    role = ok and Plain(role)
+    return not (role == "HEALER" or role == "DAMAGER")
 end
 
 -- How many players of each class are in your group or raid (you alone when
@@ -833,7 +839,17 @@ end
 local checkedAt = {}   -- [guid] = GetTime() of the last try or answer
 local unreadable = {}  -- [guid] = true: answered, but the talents couldn't be read
 local RECHECK, RETRY, TIMEOUT = 300, 30, 6 -- seconds
+local QUIET = 4        -- seconds to leave after anyone else's inspect
 local pendingGuid, pendingUnit, pendingSince
+-- Other addons (ForeverBuffChecker...) inspect too: note when they do, so we
+-- don't replace their request or clear the data they're about to read.
+local sending = false  -- true while we call NotifyInspect ourselves
+local lastOtherInspect = 0
+if NotifyInspect then
+    hooksecurefunc("NotifyInspect", function()
+        if not sending then lastOtherInspect = GetTime() end
+    end)
+end
 
 local function GroupUnits()
     local units = {}
@@ -871,7 +887,7 @@ local function InspectStep()
         if now - pendingSince < TIMEOUT then return end
         pendingGuid = nil -- no answer: someone else first, this one later
     end
-    if InCombatLockdown() or InspectOpen() then return end
+    if InCombatLockdown() or InspectOpen() or now - lastOtherInspect < QUIET then return end
     for _, unit in ipairs(GroupUnits()) do
         if UnitExists(unit) and not UnitIsUnit(unit, "player") and IsDruid(unit) then
             local guid = Plain(UnitGUID(unit))
@@ -881,7 +897,9 @@ local function InspectStep()
                 and (not CanInspect or CanInspect(unit)) and InInspectRange(unit) then
                 checkedAt[guid] = now
                 pendingGuid, pendingUnit, pendingSince = guid, unit, now
-                NotifyInspect(unit)
+                sending = true
+                pcall(NotifyInspect, unit)
+                sending = false
                 return
             end
         end
@@ -892,6 +910,7 @@ local function OnInspectReady(guid)
     guid = Plain(guid)
     if not guid then return end
     local unit = guid == pendingGuid and pendingUnit or nil
+    if unit and Plain(UnitGUID(unit)) ~= guid then unit = nil end -- the raid was reordered
     if not unit then
         -- Another addon's inspect: use it too if it's a druid of the group.
         for _, u in ipairs(GroupUnits()) do
@@ -913,8 +932,11 @@ local function OnInspectReady(guid)
         checkedAt[guid] = GetTime()
     end
     if mine then
+        -- Clear only if nobody else asked for an inspect since ours.
+        if ClearInspectPlayer and not InspectOpen() and lastOtherInspect < pendingSince then
+            ClearInspectPlayer()
+        end
         pendingGuid = nil
-        if ClearInspectPlayer and not InspectOpen() then ClearInspectPlayer() end
     end
     ClassesChanged()
 end
@@ -925,6 +947,15 @@ local function ReadOwnTalents()
         playerThick = ReadThickHide(false)
         ClassesChanged()
     end
+end
+
+-- Talent events come in bursts (and some are about others' inspects):
+-- read once, a second after the first one of a burst.
+local ownReadQueued = false
+local function ReadOwnTalentsSoon()
+    if ownReadQueued then return end
+    ownReadQueued = true
+    C_Timer.After(1, function() ownReadQueued = false ReadOwnTalents() end)
 end
 
 ----------------------------------------------------------------------------
@@ -949,7 +980,7 @@ f:SetScript("OnEvent", function(_, event, unit)
         ClassesChanged()
         return
     elseif event == "TRAIT_CONFIG_UPDATED" or event == "PLAYER_TALENT_UPDATE" or event == "CHARACTER_POINTS_CHANGED" then
-        if db and bar then ReadOwnTalents() end
+        if db and bar then ReadOwnTalentsSoon() end
         return
     end
     if event == "PLAYER_LOGIN" then
