@@ -45,15 +45,17 @@ local DEBUFFS = {
     { key = "faerie", name = "Faerie Fire", on = true, classes = { DRUID = true },
       ids = { 9907, 9749, 778, 770, 784, 1070, 6950, 13424, 13752, 16498, 20656, 21670, 1286041, 1288561, 1289452 } },
     -- Demoralizing Shout and Roar don't stack either: one spot, Shout over
-    -- Roar (about as strong: 140 and 138 attack power at top rank).
-    { key = "demo", name = "Demoralizing Shout / Roar", on = true, classes = { WARRIOR = true, DRUID = true },
+    -- Roar (about as strong: 140 and 138 attack power at top rank). Any
+    -- warrior can shout (no stance needed), but only a druid in Bear Form can
+    -- roar, so only druid tanks count ("ROAR", see RoarDruid below).
+    { key = "demo", name = "Demoralizing Shout / Roar", on = true, classes = { WARRIOR = true, ROAR = true },
       ids = { 11556, 11555, 11554, 6190, 1160, 13730, 16244, 19778, 23511, 27579,
               9898, 9747, 9490, 1735, 99, 10968, 15727, 15971, 20753, 27551 },
       layers = {
           { key = "demo_shout", ids = { 11556, 11555, 11554, 6190, 1160, 13730, 16244, 19778, 23511, 27579 } },
           { key = "demo_roar", ids = { 9898, 9747, 9490, 1735, 99, 10968, 15727, 15971, 20753, 27551 } },
       },
-      greys = { { class = "WARRIOR", id = 11556 }, { class = "DRUID", id = 9898 } } },
+      greys = { { class = "WARRIOR", id = 11556 }, { class = "ROAR", id = 9898 } } },
     { key = "thunder", name = "Thunder Clap", on = true, classes = { WARRIOR = true },
       ids = { 11581, 11580, 8205, 8204, 8198, 6343, 11582, 13532, 413589, 461810, 461826, 461827, 461828, 461829, 461830 } },
     { key = "mark", name = "Hunter's Mark", on = true, classes = { HUNTER = true },
@@ -100,8 +102,107 @@ local function IsOn(d)
     return v
 end
 
+-- A value, or nil when the game hides it (a secret value).
+local function Plain(v)
+    if v ~= nil and issecretvalue and issecretvalue(v) then return nil end
+    return v
+end
+
+----------------------------------------------------------------------------
+-- Which druids can roar: only in Bear Form, so in practice only tanks.
+-- A druid counts if the group role says TANK, or if their talents have
+-- Thick Hide (every raid tank build on Wowhead takes it 3/3, no DPS build
+-- does). A druid whose talents can't be read yet still counts, as before.
+-- Talents of others are read by inspecting them (out of combat, in range,
+-- one at a time); see the inspect queue further down.
+----------------------------------------------------------------------------
+local THICK_HIDE = { [16929] = true, [16930] = true, [16931] = true, [19609] = true, [1306459] = true }
+local thickHide = {}   -- [guid] = Thick Hide rank read from the talents
+local playerThick      -- the same for you
+
+-- Thick Hide's rank in the talents just inspected (inspect true) or yours,
+-- or nil when they can't be read.
+local function ReadThickHide(inspect)
+    -- Forever's talent trees (C_Traits), matched by spell ID (any language).
+    if C_Traits and C_Traits.GetConfigInfo then
+        local configId
+        if inspect then
+            configId = Constants and Constants.TraitConsts and Constants.TraitConsts.INSPECT_TRAIT_CONFIG_ID
+        else
+            local S = C_SpecializationInfo
+            if S and S.GetActiveSpecGroup and S.GetCombatConfigIDForSpecGroup then
+                local ok, id = pcall(function() return S.GetCombatConfigIDForSpecGroup(S.GetActiveSpecGroup()) end)
+                configId = ok and Plain(id) or nil
+            end
+            if not configId and C_ClassTalents and C_ClassTalents.GetActiveConfigID then
+                local ok, id = pcall(C_ClassTalents.GetActiveConfigID)
+                configId = ok and Plain(id) or nil
+            end
+        end
+        if configId then
+            local ok, rank, spent = pcall(function()
+                local config = C_Traits.GetConfigInfo(configId)
+                if not config or not config.treeIDs then return nil end
+                local found, total = nil, 0
+                for _, treeId in ipairs(config.treeIDs) do
+                    for _, nodeId in ipairs(C_Traits.GetTreeNodes(treeId) or {}) do
+                        local node = C_Traits.GetNodeInfo(configId, nodeId)
+                        if node and node.ID ~= 0 and node.entryIDs then
+                            local r = tonumber(Plain(node.currentRank or node.activeRank or node.ranksPurchased)) or 0
+                            total = total + r
+                            for _, entryId in ipairs(node.entryIDs) do
+                                local entry = C_Traits.GetEntryInfo(configId, entryId)
+                                local def = entry and entry.definitionID and C_Traits.GetDefinitionInfo(entry.definitionID)
+                                if def and THICK_HIDE[def.spellID] then found = r end
+                            end
+                        end
+                    end
+                end
+                return found, total
+            end)
+            -- No point spent at all: the talents weren't really read.
+            if ok and rank and (spent or 0) > 0 then return rank end
+        end
+    end
+    -- Older talent functions, matched by the talent's name in your language.
+    if GetNumTalentTabs and GetNumTalents and GetTalentInfo then
+        local want = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(16929)
+        if not want then return nil end
+        local ok, rank, spent = pcall(function()
+            local found, total = nil, 0
+            for tab = 1, GetNumTalentTabs(inspect) or 0 do
+                for i = 1, GetNumTalents(tab, inspect) or 0 do
+                    local name, _, _, _, r = GetTalentInfo(tab, i, inspect)
+                    r = tonumber(Plain(r)) or 0
+                    total = total + r
+                    if name == want then found = r end
+                end
+            end
+            return found, total
+        end)
+        if ok and rank and (spent or 0) > 0 then return rank end
+        return nil
+    end
+end
+
+-- Can this druid roar? (true until their talents say otherwise)
+local function RoarDruid(unit)
+    local ok, role = pcall(UnitGroupRolesAssigned, unit)
+    if ok and Plain(role) == "TANK" then return true end
+    local rank
+    if UnitIsUnit(unit, "player") then
+        rank = playerThick
+    else
+        local guid = Plain(UnitGUID(unit))
+        rank = guid and thickHide[guid]
+    end
+    if rank == nil then return true end
+    return rank > 0
+end
+
 -- How many players of each class are in your group or raid (you alone when
 -- solo), or nil when the game hides one of them (then nothing is filtered).
+-- "ROAR" counts the druids who can roar (see RoarDruid).
 local function GroupClasses()
     local count = {}
     local function Add(unit)
@@ -109,6 +210,7 @@ local function GroupClasses()
         local ok, _, class = pcall(UnitClass, unit)
         if not ok or class == nil or (issecretvalue and issecretvalue(class)) then return false end
         count[class] = (count[class] or 0) + 1
+        if class == "DRUID" and RoarDruid(unit) then count.ROAR = (count.ROAR or 0) + 1 end
         return true
     end
     if IsInRaid() then
@@ -685,7 +787,7 @@ local function BuildPanel()
     Check(panel, 16, -258, "Only debuffs your group can apply",
         function() return db.byGroup end,
         function(v) db.byGroup = v Layout() Deferred() end,
-        "Hide a debuff when nobody in your group or raid has the class for it (solo: only yours), and show one curse spot per warlock and one judgement spot per paladin. Updated when the group changes, after combat if it changes during one.")
+        "Hide a debuff when nobody in your group or raid has the class for it (solo: only yours), and show one curse spot per warlock and one judgement spot per paladin. Demoralizing Roar counts only druid tanks (group role Tank, or Thick Hide in their talents, read by inspecting them out of combat). Updated when the group changes, after combat if it changes during one.")
 
     -- Debuffs
     Label(panel, "Debuffs", "GameFontNormal", 16, -294)
@@ -725,6 +827,107 @@ local function OpenOptions()
 end
 
 ----------------------------------------------------------------------------
+-- Inspect queue: the druids' talents (Thick Hide), one at a time, out of
+-- combat, in inspect range, when the Inspect window isn't open.
+----------------------------------------------------------------------------
+local checkedAt = {}   -- [guid] = GetTime() of the last try or answer
+local unreadable = {}  -- [guid] = true: answered, but the talents couldn't be read
+local RECHECK, RETRY, TIMEOUT = 300, 30, 6 -- seconds
+local pendingGuid, pendingUnit, pendingSince
+
+local function GroupUnits()
+    local units = {}
+    if IsInRaid() then
+        for i = 1, 40 do units[#units + 1] = "raid" .. i end
+    elseif IsInGroup() then
+        for i = 1, 4 do units[#units + 1] = "party" .. i end
+    end
+    return units
+end
+
+local function IsDruid(unit)
+    local ok, _, class = pcall(UnitClass, unit)
+    return ok and Plain(class) == "DRUID"
+end
+
+local function InInspectRange(unit)
+    if not CheckInteractDistance then return true end
+    local ok, near = pcall(CheckInteractDistance, unit, 1)
+    if not ok then return true end
+    return Plain(near) and true or false
+end
+
+local function InspectOpen() return InspectFrame and InspectFrame:IsShown() end
+
+-- The row follows who can roar: lay it out again when that changed.
+local function ClassesChanged()
+    if db and bar and ClassKey(GroupClasses()) ~= lastClassKey then Layout() end
+end
+
+local function InspectStep()
+    if not db or not db.byGroup or not IsInGroup() or not NotifyInspect then return end
+    local now = GetTime()
+    if pendingGuid then
+        if now - pendingSince < TIMEOUT then return end
+        pendingGuid = nil -- no answer: someone else first, this one later
+    end
+    if InCombatLockdown() or InspectOpen() then return end
+    for _, unit in ipairs(GroupUnits()) do
+        if UnitExists(unit) and not UnitIsUnit(unit, "player") and IsDruid(unit) then
+            local guid = Plain(UnitGUID(unit))
+            local last = guid and checkedAt[guid]
+            local wait = (thickHide[guid or ""] ~= nil or unreadable[guid or ""]) and RECHECK or RETRY
+            if guid and (not last or now - last >= wait) and UnitIsConnected(unit)
+                and (not CanInspect or CanInspect(unit)) and InInspectRange(unit) then
+                checkedAt[guid] = now
+                pendingGuid, pendingUnit, pendingSince = guid, unit, now
+                NotifyInspect(unit)
+                return
+            end
+        end
+    end
+end
+
+local function OnInspectReady(guid)
+    guid = Plain(guid)
+    if not guid then return end
+    local unit = guid == pendingGuid and pendingUnit or nil
+    if not unit then
+        -- Another addon's inspect: use it too if it's a druid of the group.
+        for _, u in ipairs(GroupUnits()) do
+            if Plain(UnitGUID(u)) == guid then unit = u break end
+        end
+    end
+    if not unit or Plain(UnitGUID(unit)) ~= guid or not IsDruid(unit) then
+        if guid == pendingGuid then pendingGuid = nil end
+        return
+    end
+    local mine = guid == pendingGuid
+    local rank = ReadThickHide(true)
+    if rank ~= nil then
+        thickHide[guid], unreadable[guid] = rank, nil
+        checkedAt[guid] = GetTime()
+    elseif mine then
+        -- (another addon's inspect may already be cleared: only ours counts)
+        unreadable[guid] = true
+        checkedAt[guid] = GetTime()
+    end
+    if mine then
+        pendingGuid = nil
+        if ClearInspectPlayer and not InspectOpen() then ClearInspectPlayer() end
+    end
+    ClassesChanged()
+end
+
+local function ReadOwnTalents()
+    local ok, _, class = pcall(UnitClass, "player")
+    if ok and class == "DRUID" then
+        playerThick = ReadThickHide(false)
+        ClassesChanged()
+    end
+end
+
+----------------------------------------------------------------------------
 
 local f = CreateFrame("Frame")
 f:RegisterEvent("PLAYER_LOGIN")
@@ -733,7 +936,22 @@ f:RegisterEvent("PLAYER_REGEN_ENABLED")
 f:RegisterEvent("PLAYER_REGEN_DISABLED")
 f:RegisterEvent("GROUP_ROSTER_UPDATE")
 f:RegisterEvent("UNIT_FACTION")
+-- (events this client may not have: a refusal must not stop the addon)
+for _, e in ipairs({ "INSPECT_READY", "PLAYER_ROLES_ASSIGNED", "ROLE_CHANGED_INFORM",
+        "TRAIT_CONFIG_UPDATED", "PLAYER_TALENT_UPDATE", "CHARACTER_POINTS_CHANGED" }) do
+    pcall(f.RegisterEvent, f, e)
+end
 f:SetScript("OnEvent", function(_, event, unit)
+    if event == "INSPECT_READY" then
+        if db and bar then OnInspectReady(unit) end
+        return
+    elseif event == "PLAYER_ROLES_ASSIGNED" or event == "ROLE_CHANGED_INFORM" then
+        ClassesChanged()
+        return
+    elseif event == "TRAIT_CONFIG_UPDATED" or event == "PLAYER_TALENT_UPDATE" or event == "CHARACTER_POINTS_CHANGED" then
+        if db and bar then ReadOwnTalents() end
+        return
+    end
     if event == "PLAYER_LOGIN" then
         RaidDebuffWatchDB = RaidDebuffWatchDB or {}
         db = RaidDebuffWatchDB
@@ -751,9 +969,12 @@ f:SetScript("OnEvent", function(_, event, unit)
         if db.alwaysShow == nil then db.alwaysShow = false end
         db.group = db.group or "any"
         db.units = db.units or "all"
+        ReadOwnTalents() -- before the first layout (Build)
+        C_Timer.After(5, ReadOwnTalents) -- the talents may load after login
         Build()
         BuildPanel()
         Refresh()
+        C_Timer.NewTicker(2, InspectStep)
         return
     end
     if not db or not bar then return end -- an event before PLAYER_LOGIN
@@ -866,6 +1087,21 @@ local function Debug()
         print(("  %s: spot %s, width %d; %s"):format(
             key, s.f:IsShown() and "shown" or "hidden",
             math.floor(s.f:GetWidth() + 0.5), #parts > 0 and table.concat(parts, "; ") or "no container"))
+    end
+    -- Druids and Demoralizing Roar: role, Thick Hide (talents), counted or not.
+    local units = GroupUnits()
+    if #units == 0 then units = { "player" } else table.insert(units, 1, "player") end
+    for _, unit in ipairs(units) do
+        if UnitExists(unit) and IsDruid(unit) and (unit == "player" or not UnitIsUnit(unit, "player")) then
+            local guid = Plain(UnitGUID(unit))
+            local rank
+            if UnitIsUnit(unit, "player") then rank = playerThick else rank = guid and thickHide[guid] end
+            local ok, role = pcall(UnitGroupRolesAssigned, unit)
+            print(("  druid %s: role %s, Thick Hide %s -> roar %s"):format(
+                Plain(UnitName(unit)) or unit, ok and tostring(Plain(role)) or "?",
+                rank ~= nil and tostring(rank) or (guid and unreadable[guid] and "unreadable" or "not read yet"),
+                RoarDruid(unit) and "yes" or "no"))
+        end
     end
 end
 

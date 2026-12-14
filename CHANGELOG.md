@@ -1,5 +1,10 @@
 # Raid Debuff Watch
 
+## 1.0.5
+- Demoralizing Roar needs Bear Form, so only druid tanks count for the Shout / Roar spot: group role Tank, or Thick Hide in their talents (every raid tank build takes it, no DPS build does). Druids' talents are read by inspecting them out of combat, one at a time; a druid not read yet still counts. Any warrior still counts for the Shout (no stance needed).
+- /rdw debug lists each druid's role, Thick Hide rank and whether they count for the Roar.
+- The options panel icon follows the addon's folder name.
+
 ## 1.0.4
 - The options panel title shows the new addon icon too (it still showed Sunder Armor).
 
